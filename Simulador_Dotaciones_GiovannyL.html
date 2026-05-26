@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Beneficio Tributario — Dotaciones en Nómina</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink:       #0c1a2e;
+  --ink-soft:  #2c3e58;
+  --steel:     #3a6ea5;
+  --sky:       #5a9fd4;
+  --mist:      #e5eef8;
+  --fog:       #f6f9fd;
+  --white:     #ffffff;
+  --accent:    #1a4fbf;
+  --accent2:   #0f3a8c;
+  --gold:      #b8922a;
+  --gold-bg:   #fdf6e3;
+  --success:   #0a7c5c;
+  --success-bg:#e4f5ef;
+  --warn:      #1a4fbf;
+  --warn-bg:   #eef2fc;
+  --border:    #ccd8ea;
+  --border2:   #e2eaf5;
+  --shadow:    rgba(12,26,46,0.07);
+  --radius:    14px;
+  --step-done: #0a7c5c;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Outfit', sans-serif;
+  background: var(--fog);
+  color: var(--ink);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ─── HERO ─── */
+.hero {
+  background: linear-gradient(150deg, #0c1a2e 0%, #1b3060 55%, #163a7c 100%);
+  padding: 56px 32px 80px;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content:'';
+  position:absolute; top:-100px; right:-100px;
+  width:560px; height:560px; border-radius:50%;
+  background: radial-gradient(circle, rgba(90,159,212,0.12) 0%, transparent 65%);
+  pointer-events:none;
+}
+.hero::after {
+  content:'';
+  position:absolute; bottom:-40px; left:5%;
+  width:280px; height:280px; border-radius:50%;
+  background: radial-gradient(circle, rgba(184,146,42,0.08) 0%, transparent 65%);
+  pointer-events:none;
+}
+.hero-in {
+  max-width: 760px;
+  margin: 0 auto;
+  position: relative; z-index:1;
+}
+.hero-badge {
+  display:inline-flex; align-items:center; gap:8px;
+  background: rgba(184,146,42,0.18);
+  border: 1px solid rgba(184,146,42,0.35);
+  color: #e0b84a;
+  font-size: 11px; font-weight:600; letter-spacing:0.1em;
+  text-transform: uppercase; padding: 5px 14px;
+  border-radius: 100px; margin-bottom:22px;
+}
+.hero h1 {
+  font-family: 'Libre Baskerville', serif;
+  font-size: clamp(28px, 4.5vw, 46px);
+  color: #fff;
+  line-height: 1.2;
+  margin-bottom: 16px;
+}
+.hero h1 em { font-style:italic; color: #7cbde8; }
+.hero-desc {
+  font-size: 16px; font-weight:300;
+  color: rgba(255,255,255,0.62);
+  max-width: 560px; line-height:1.75;
+  margin-bottom: 32px;
+}
+.hero-chips { display:flex; flex-wrap:wrap; gap:10px; }
+.chip {
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.6);
+  font-size:12px; font-weight:500;
+  padding: 5px 12px; border-radius:100px;
+  display:flex; align-items:center; gap:5px;
+}
+
+/* ─── PROGRESS NAV ─── */
+.progress-bar {
+  background: white;
+  border-bottom: 1px solid var(--border2);
+  padding: 0 24px;
+  position: sticky;
+  top: 0; z-index: 100;
+  box-shadow: 0 2px 12px var(--shadow);
+}
+.progress-inner {
+  max-width: 760px; margin: 0 auto;
+  display:flex; align-items:stretch;
+}
+.step-tab {
+  flex:1; display:flex; align-items:center; gap:10px;
+  padding: 14px 8px;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  transition: border-color 0.25s;
+  font-size: 13px; font-weight:500; color: #8a9ab5;
+  position: relative;
+}
+.step-tab.active   { border-color: var(--accent); color: var(--accent); }
+.step-tab.done     { border-color: var(--step-done); color: var(--step-done); }
+.step-tab.disabled { cursor: default; pointer-events:none; }
+.step-num {
+  width:24px; height:24px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:11px; font-weight:700;
+  background: #e8edf5; color: #8a9ab5;
+  flex-shrink:0; transition: background 0.25s, color 0.25s;
+}
+.step-tab.active .step-num { background: var(--accent); color:white; }
+.step-tab.done .step-num   { background: var(--step-done); color:white; }
+.step-label { font-size:12px; line-height:1.3; }
+@media(max-width:540px){ .step-label-text { display:none; } }
+
+/* ─── MAIN LAYOUT ─── */
+.main { max-width: 760px; margin: 0 auto; padding: 36px 20px 80px; }
+
+/* ─── STEP PANELS ─── */
+.panel {
+  display:none;
+  animation: slideIn 0.35s ease both;
+}
+.panel.active { display:block; }
+
+@keyframes slideIn {
+  from { opacity:0; transform:translateY(16px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+/* ─── STEP HEADER ─── */
+.step-head { margin-bottom:28px; }
+.step-eyebrow {
+  font-size:11px; font-weight:700; letter-spacing:0.12em;
+  text-transform:uppercase; color: var(--steel);
+  display:flex; align-items:center; gap:8px;
+  margin-bottom:8px;
+}
+.step-eyebrow::before {
+  content:''; width:28px; height:2px;
+  background: var(--steel); border-radius:2px;
+}
+.step-head h2 {
+  font-family: 'Libre Baskerville', serif;
+  font-size: clamp(22px,3.5vw,32px);
+  color: var(--ink); line-height:1.25;
+  margin-bottom:10px;
+}
+.step-head p { font-size:15px; color:#5a6e8a; line-height:1.75; }
+
+/* ─── CARD ─── */
+.card {
+  background: white;
+  border: 1.5px solid var(--border2);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 16px var(--shadow);
+}
+.card-body { padding: 28px 28px 24px; }
+
+/* ─── FORM FIELDS ─── */
+.field-group { margin-bottom: 24px; }
+.field-group:last-child { margin-bottom:0; }
+
+.field-label {
+  font-size:13px; font-weight:600;
+  color: var(--ink); margin-bottom:4px;
+  display:flex; align-items:center; gap:6px;
+}
+.field-hint {
+  font-size:12.5px; color:#6a7d96; line-height:1.65;
+  margin-bottom:10px;
+}
+
+/* Tooltip inline */
+.why {
+  display:inline-block;
+  background: var(--mist); color: var(--steel);
+  font-size:11px; font-weight:600;
+  padding: 2px 8px; border-radius:100px;
+  cursor:default;
+  border: 1px solid var(--border);
+}
+
+/* select */
+select {
+  width:100%; appearance:none;
+  background: var(--fog) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234a6fa5' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 14px center;
+  border: 1.5px solid var(--border);
+  border-radius:10px; padding:13px 42px 13px 16px;
+  font-family:'Outfit',sans-serif; font-size:15px; font-weight:500;
+  color: var(--ink); cursor:pointer; outline:none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+select:focus { border-color:var(--accent); box-shadow: 0 0 0 3px rgba(26,79,191,0.1); background-color:white; }
+
+/* number input */
+.num-wrap { position:relative; }
+.num-prefix {
+  position:absolute; left:14px; top:50%; transform:translateY(-50%);
+  font-size:15px; font-weight:600; color: var(--steel); pointer-events:none;
+}
+input[type=number] {
+  width:100%; appearance:none;
+  background:var(--fog); border:1.5px solid var(--border);
+  border-radius:10px; padding:13px 16px 13px 38px;
+  font-family:'Outfit',sans-serif; font-size:17px; font-weight:500;
+  color:var(--ink); outline:none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+input[type=number]:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(26,79,191,0.1); background:white; }
+input[type=number]::-webkit-inner-spin-button { -webkit-appearance:none; }
+
+/* radio tiles */
+.tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+@media(max-width:480px){ .tiles{ grid-template-columns:1fr; } }
+
+.tile input[type=radio] { display:none; }
+.tile label {
+  display:block;
+  border: 1.5px solid var(--border2);
+  border-radius:10px; padding:14px 16px;
+  cursor:pointer; transition: border-color 0.2s, background 0.2s;
+}
+.tile input:checked + label {
+  border-color: var(--accent);
+  background: var(--warn-bg);
+}
+.tile-top { display:flex; align-items:center; gap:10px; margin-bottom:4px; }
+.tile-icon { font-size:20px; }
+.tile-name { font-size:14px; font-weight:600; color:var(--ink); }
+.tile-rate {
+  display:inline-block;
+  background: var(--ink); color:white;
+  font-size:11px; font-weight:700;
+  padding:2px 8px; border-radius:100px; margin-left:auto;
+}
+.tile input:checked + label .tile-rate { background: var(--accent); }
+.tile-desc { font-size:12px; color:#6a7d96; line-height:1.5; }
+
+/* ─── INFO BOX ─── */
+.info-box {
+  border-radius:10px; padding:14px 16px;
+  font-size:13px; line-height:1.65;
+  display:flex; gap:10px; align-items:flex-start;
+  margin-top:12px;
+}
+.info-box.blue   { background:var(--warn-bg);   border:1px solid rgba(26,79,191,0.18); color:#1f3d80; }
+.info-box.green  { background:var(--success-bg); border:1px solid rgba(10,124,92,0.18); color:#0a5040; }
+.info-box.gold   { background:var(--gold-bg);    border:1px solid rgba(184,146,42,0.25); color:#7a5c0a; }
+.info-box-icon   { font-size:18px; flex-shrink:0; margin-top:1px; }
+.info-box strong { font-weight:600; }
+
+/* ─── RATE DISPLAY ─── */
+.rate-display {
+  background: linear-gradient(135deg, var(--ink) 0%, var(--ink-soft) 100%);
+  border-radius:10px; padding:18px 20px;
+  display:flex; align-items:center; gap:16px;
+  margin-top:12px;
+}
+.rate-big {
+  font-family:'Libre Baskerville', serif;
+  font-size:36px; font-weight:700; color:white; line-height:1;
+}
+.rate-info { flex:1; }
+.rate-info strong { display:block; font-size:13px; color:rgba(255,255,255,0.9); font-weight:600; margin-bottom:3px; }
+.rate-info span   { font-size:12px; color:rgba(255,255,255,0.5); line-height:1.5; }
+
+/* ─── SLIDER GROUP ─── */
+.slider-row { display:flex; align-items:center; gap:12px; margin-top:10px; }
+input[type=range] {
+  flex:1; height:6px; border-radius:100px;
+  background:var(--border); cursor:pointer; appearance:none;
+}
+input[type=range]::-webkit-slider-thumb {
+  appearance:none; width:20px; height:20px;
+  border-radius:50%; background:var(--accent);
+  box-shadow:0 2px 6px rgba(26,79,191,0.35); cursor:grab;
+}
+.range-val {
+  min-width:48px; text-align:center;
+  background:var(--ink); color:white;
+  border-radius:8px; padding:5px 8px;
+  font-size:14px; font-weight:700;
+}
+
+/* ─── NAVIGATION BUTTONS ─── */
+.nav-row {
+  display:flex; justify-content:space-between; align-items:center;
+  margin-top:28px; gap:12px;
+}
+.btn {
+  font-family:'Outfit',sans-serif; font-size:15px; font-weight:600;
+  border:none; border-radius:10px; padding:14px 28px;
+  cursor:pointer; transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+  display:inline-flex; align-items:center; gap:8px;
+}
+.btn:hover { transform:translateY(-1px); }
+.btn:active { transform:translateY(0); }
+.btn-primary {
+  background: linear-gradient(90deg, var(--ink), var(--ink-soft));
+  color:white;
+  box-shadow: 0 4px 14px rgba(12,26,46,0.22);
+}
+.btn-primary:hover { box-shadow: 0 8px 24px rgba(12,26,46,0.3); }
+.btn-ghost {
+  background: white; color: var(--steel);
+  border: 1.5px solid var(--border);
+}
+.btn-accent {
+  background: linear-gradient(90deg, #0a5c9c, var(--accent));
+  color:white; box-shadow:0 4px 16px rgba(26,79,191,0.3);
+}
+
+/* ─── RESULTS PANEL ─── */
+.results-hero {
+  background: linear-gradient(135deg, var(--success) 0%, #0d9e78 100%);
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding:28px 28px 24px;
+  display:flex; align-items:flex-start; gap:16px;
+  position:relative; overflow:hidden;
+}
+.results-hero::before {
+  content:'';
+  position:absolute; right:-40px; top:-40px;
+  width:180px; height:180px; border-radius:50%;
+  background:rgba(255,255,255,0.07); pointer-events:none;
+}
+.results-hero-icon { font-size:36px; flex-shrink:0; }
+.results-hero h3 {
+  font-family:'Libre Baskerville',serif;
+  font-size:22px; color:white; margin-bottom:4px;
+}
+.results-hero p { font-size:13px; color:rgba(255,255,255,0.68); }
+
+/* KPIs */
+.kpi-grid {
+  display:grid; grid-template-columns:1fr 1fr 1fr;
+  gap:12px; padding:24px 28px;
+}
+@media(max-width:540px){ .kpi-grid{ grid-template-columns:1fr; } }
+
+.kpi {
+  background:var(--fog); border:1.5px solid var(--border2);
+  border-radius:10px; padding:18px 16px;
+  transition:transform 0.2s;
+}
+.kpi:hover { transform:translateY(-2px); }
+.kpi.accent { background:var(--success-bg); border-color:rgba(10,124,92,0.25); }
+
+.kpi-icon { font-size:20px; margin-bottom:8px; }
+.kpi-lbl {
+  font-size:11px; font-weight:700; letter-spacing:0.08em;
+  text-transform:uppercase; color:#8a9ab5; margin-bottom:4px;
+}
+.kpi-val {
+  font-size:clamp(18px,2.5vw,24px); font-weight:700; color:var(--ink);
+}
+.kpi.accent .kpi-val { color: var(--success); }
+.kpi-sub { font-size:11px; color:#9aaabb; margin-top:2px; }
+
+/* Comparison bars */
+.compare-wrap { padding:0 28px 24px; }
+.compare-title {
+  font-size:12px; font-weight:700; letter-spacing:0.08em;
+  text-transform:uppercase; color:var(--steel); margin-bottom:16px;
+}
+.bar-row { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+.bar-row:last-child { margin-bottom:0; }
+.bar-lbl { width:80px; font-size:12px; font-weight:600; color:var(--ink-soft); flex-shrink:0; }
+.bar-track {
+  flex:1; height:30px; background:var(--border2);
+  border-radius:100px; overflow:hidden;
+}
+.bar-fill {
+  height:100%; border-radius:100px;
+  display:flex; align-items:center; justify-content:flex-end;
+  padding-right:10px; transition:width 0.9s cubic-bezier(0.22,1,0.36,1);
+  min-width:40px;
+}
+.bar-fill.b { background: linear-gradient(90deg, #3a6ea5, #5a9fd4); }
+.bar-fill.a { background: linear-gradient(90deg, #0a7c5c, #16b38a); }
+.bar-txt { font-size:11px; font-weight:700; color:white; white-space:nowrap; }
+.bar-abs { width:120px; text-align:right; font-size:13px; font-weight:600; color:var(--ink); flex-shrink:0; }
+
+/* Explanation box in results */
+.explain-box {
+  margin: 0 28px 24px;
+  background:var(--warn-bg); border:1.5px solid rgba(26,79,191,0.15);
+  border-radius:10px; padding:18px 20px;
+}
+.explain-box h4 {
+  font-size:14px; font-weight:700; color:var(--accent); margin-bottom:8px;
+  display:flex; align-items:center; gap:6px;
+}
+.explain-steps { display:flex; flex-direction:column; gap:6px; }
+.ex-step {
+  display:flex; gap:10px; align-items:flex-start;
+  font-size:13px; color:#2a3a5a; line-height:1.55;
+}
+.ex-step-num {
+  width:20px; height:20px; border-radius:50%;
+  background:var(--accent); color:white;
+  font-size:10px; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0; margin-top:1px;
+}
+
+/* disclaimer */
+.disclaimer {
+  margin:0 28px 28px;
+  background:rgba(184,146,42,0.08); border-left:3px solid var(--gold);
+  border-radius:0 8px 8px 0; padding:12px 14px;
+  font-size:12px; color:#7a5c0a; line-height:1.65;
+}
+
+/* Restart */
+.restart-row { padding:0 28px 28px; }
+
+/* ─── CONCEPT CARDS ─── */
+.concepts { margin-top:40px; }
+.concepts-title {
+  font-family:'Libre Baskerville',serif;
+  font-size:22px; color:var(--ink); margin-bottom:6px;
+}
+.concepts-sub { font-size:14px; color:#6a7d96; margin-bottom:20px; }
+.concept-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media(max-width:520px){ .concept-grid{ grid-template-columns:1fr; } }
+.concept-card {
+  background:white; border:1.5px solid var(--border2);
+  border-radius:var(--radius); padding:22px 20px;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.concept-card:hover { transform:translateY(-2px); box-shadow:0 6px 22px var(--shadow); }
+.concept-icon { font-size:26px; margin-bottom:10px; }
+.concept-card h4 { font-size:15px; font-weight:700; color:var(--ink); margin-bottom:6px; }
+.concept-card p  { font-size:13px; color:#5a6e8a; line-height:1.65; }
+.concept-tag {
+  display:inline-block; margin-top:10px;
+  background:var(--mist); color:var(--steel);
+  font-size:10px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase;
+  padding:3px 10px; border-radius:100px; border:1px solid var(--border);
+}
+
+/* ─── FOOTER ─── */
+.footer {
+  background:var(--ink); padding:32px;
+  text-align:center; margin-top:60px;
+}
+.footer p { font-size:12px; color:rgba(255,255,255,0.3); line-height:1.7; }
+.footer strong { color:rgba(255,255,255,0.55); }
+
+/* ─── UTIL ─── */
+.hidden { display:none !important; }
+.mt8  { margin-top:8px; }
+.mt16 { margin-top:16px; }
+
+/* Animate hero in */
+@keyframes fadeUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+.hero-in > * { animation: fadeUp 0.55s ease both; }
+.hero-in > *:nth-child(1){animation-delay:0.05s}
+.hero-in > *:nth-child(2){animation-delay:0.15s}
+.hero-in > *:nth-child(3){animation-delay:0.25s}
+.hero-in > *:nth-child(4){animation-delay:0.32s}
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════
+     HERO
+════════════════════════════════════════════ -->
+<section class="hero">
+  <div class="hero-in">
+    <div class="hero-badge">🇨🇴 Normativa Colombiana · 2024–2025</div>
+    <h1>¿Cuánto puede <em>ahorrar</em> su empresa<br>al legalizar dotaciones en nómina?</h1>
+    <p class="hero-desc">Esta herramienta le muestra, paso a paso y en lenguaje sencillo, el beneficio tributario real de incluir las dotaciones de sus empleados dentro de la nómina.</p>
+    <div class="hero-chips">
+      <div class="chip">📋 Sin conocimiento contable requerido</div>
+      <div class="chip">⚡ Resultado en menos de 2 minutos</div>
+      <div class="chip">📐 Basado en el Estatuto Tributario</div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════
+     PROGRESS BAR
+════════════════════════════════════════════ -->
+<nav class="progress-bar">
+  <div class="progress-inner">
+    <div class="step-tab active" id="tab-1" onclick="goStep(1)">
+      <div class="step-num" id="sn-1">1</div>
+      <div class="step-label"><span class="step-label-text">Su empresa</span></div>
+    </div>
+    <div class="step-tab disabled" id="tab-2" onclick="goStep(2)">
+      <div class="step-num" id="sn-2">2</div>
+      <div class="step-label"><span class="step-label-text">Sus valores</span></div>
+    </div>
+    <div class="step-tab disabled" id="tab-3" onclick="goStep(3)">
+      <div class="step-num" id="sn-3">3</div>
+      <div class="step-label"><span class="step-label-text">Resultado</span></div>
+    </div>
+  </div>
+</nav>
+
+<!-- ════════════════════════════════════════════
+     MAIN CONTENT
+════════════════════════════════════════════ -->
+<main class="main">
+
+  <!-- ─── STEP 1: Tipo de empresa ─── -->
+  <div class="panel active" id="step-1">
+    <div class="step-head">
+      <div class="step-eyebrow">Paso 1 de 3</div>
+      <h2>Cuéntenos sobre su empresa</h2>
+      <p>El tipo de contribuyente determina la tasa de impuesto de renta que aplica, lo que afecta directamente el beneficio tributario que puede obtener.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+
+        <!-- Tipo contribuyente -->
+        <div class="field-group">
+          <div class="field-label">
+            ¿Qué tipo de empresa es?
+            <span class="why">¿por qué importa?</span>
+          </div>
+          <div class="field-hint">
+            La tarifa del impuesto de renta varía según el tipo de contribuyente. Seleccione la opción que mejor describe su organización.
+          </div>
+
+          <div class="tiles">
+            <div class="tile">
+              <input type="radio" name="tipo" id="t1" value="35" onchange="onTipoChange()">
+              <label for="t1">
+                <div class="tile-top">
+                  <span class="tile-icon">🏢</span>
+                  <span class="tile-name">Sociedad / empresa</span>
+                  <span class="tile-rate">35%</span>
+                </div>
+                <div class="tile-desc">S.A.S., S.A., Ltda. y demás personas jurídicas nacionales. Tarifa estándar desde la Reforma Tributaria (Ley 2277 de 2022).</div>
+              </label>
+            </div>
+            <div class="tile">
+              <input type="radio" name="tipo" id="t2" value="27" onchange="onTipoChange()">
+              <label for="t2">
+                <div class="tile-top">
+                  <span class="tile-icon">🌱</span>
+                  <span class="tile-name">Empresa pequeña / régimen simple</span>
+                  <span class="tile-rate">27%</span>
+                </div>
+                <div class="tile-desc">Microempresas y pequeños negocios acogidos al Régimen Simple de Tributación (SIMPLE). Tarifa reducida.</div>
+              </label>
+            </div>
+            <div class="tile">
+              <input type="radio" name="tipo" id="t3" value="20" onchange="onTipoChange()">
+              <label for="t3">
+                <div class="tile-top">
+                  <span class="tile-icon">🤝</span>
+                  <span class="tile-name">Entidad sin ánimo de lucro</span>
+                  <span class="tile-rate">20%</span>
+                </div>
+                <div class="tile-desc">Fundaciones, asociaciones y corporaciones declaradas como ESAL. Tarifa preferencial del 20%.</div>
+              </label>
+            </div>
+            <div class="tile">
+              <input type="radio" name="tipo" id="t4" value="0" onchange="onTipoChange()">
+              <label for="t4">
+                <div class="tile-top">
+                  <span class="tile-icon">❓</span>
+                  <span class="tile-name">No lo sé / quiero ingresar la tasa</span>
+                  <span class="tile-rate">Manual</span>
+                </div>
+                <div class="tile-desc">Si su contador le indicó una tasa específica o desea explorar diferentes escenarios, puede ingresarla manualmente.</div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Tasa manual -->
+          <div id="manual-rate-wrap" class="hidden mt8">
+            <div class="field-hint" style="margin-bottom:8px; margin-top:4px;">
+              Ingrese o ajuste la tasa que aplica a su empresa (entre 10% y 50%):
+            </div>
+            <div class="slider-row">
+              <input type="range" id="tasa-manual" min="10" max="50" step="1" value="35"
+                     oninput="onManualRate(this.value)">
+              <div class="range-val" id="tasa-manual-badge">35%</div>
+            </div>
+          </div>
+
+          <!-- Rate display -->
+          <div id="rate-display" class="rate-display hidden mt8">
+            <div class="rate-big" id="rate-big">—%</div>
+            <div class="rate-info">
+              <strong id="rate-label">Tasa de impuesto de renta</strong>
+              <span id="rate-note">Esta tasa se aplicará sobre la utilidad gravable de su empresa para calcular el impuesto a pagar.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sector -->
+        <div class="field-group">
+          <div class="field-label">Sector de la empresa</div>
+          <div class="field-hint">Solo para contextualizar la simulación. Algunos sectores tienen tratamientos tributarios especiales.</div>
+          <select id="sector">
+            <option value="">— Seleccione su sector —</option>
+            <option>Manufactura / producción</option>
+            <option>Comercio y retail</option>
+            <option>Servicios profesionales</option>
+            <option>Construcción e ingeniería</option>
+            <option>Salud y bienestar</option>
+            <option>Educación</option>
+            <option>Tecnología</option>
+            <option>Transporte y logística</option>
+            <option>Otro</option>
+          </select>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="info-box blue">
+      <span class="info-box-icon">ℹ️</span>
+      <div><strong>¿Qué es la tasa de impuesto de renta?</strong> Es el porcentaje que el Estado cobra sobre las ganancias de su empresa al final del año. Por ejemplo, si su empresa tuvo una utilidad de $100 millones y la tasa es del 35%, pagaría $35 millones en impuesto. Las deducciones reducen esa utilidad base antes del cálculo.</div>
+    </div>
+
+    <div class="nav-row">
+      <div></div>
+      <button class="btn btn-primary" onclick="nextStep(1)">Continuar →</button>
+    </div>
+  </div>
+
+  <!-- ─── STEP 2: Valores ─── -->
+  <div class="panel" id="step-2">
+    <div class="step-head">
+      <div class="step-eyebrow">Paso 2 de 3</div>
+      <h2>Ingrese los valores de su empresa</h2>
+      <p>Con estos dos datos calculamos el impacto exacto de legalizar las dotaciones en su nómina. Puede usar cifras aproximadas si no tiene los exactos.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+
+        <!-- Utilidad / Base gravable -->
+        <div class="field-group">
+          <div class="field-label">💼 Utilidad estimada de la empresa (antes de impuestos)</div>
+          <div class="field-hint">
+            <strong>¿Qué es esto?</strong> Es la ganancia que obtiene su empresa en el año: lo que factura menos todos sus costos y gastos. También se le llama <em>"utilidad antes de impuesto"</em> o <em>"base gravable"</em>. La encuentra en su estado de resultados (PyG). Si no lo tiene a mano, use un valor aproximado — igual podrá ver el beneficio relativo.
+          </div>
+          <div class="num-wrap">
+            <span class="num-prefix">$</span>
+            <input type="number" id="utilidad" placeholder="Ej: 150.000.000" min="0" oninput="updateStep2Preview()">
+          </div>
+          <div class="info-box gold mt8">
+            <span class="info-box-icon">💡</span>
+            <div>Esta es la cifra sobre la cual se calcula su impuesto de renta. Cuanto menor sea, menos impuesto paga. Las dotaciones bien legalizadas la reducen directamente.</div>
+          </div>
+        </div>
+
+        <!-- Valor dotaciones -->
+        <div class="field-group">
+          <div class="field-label">👕 Valor total de dotaciones a legalizar en nómina</div>
+          <div class="field-hint">
+            <strong>¿Qué son las dotaciones?</strong> Son los elementos que la empresa entrega a sus trabajadores para desempeñar su labor: uniformes, calzado, equipos de protección, herramientas, etc. El Código Sustantivo del Trabajo (Art. 230) <em>obliga</em> a entregarlas al menos tres veces al año a trabajadores que ganen hasta 2 salarios mínimos. <strong>Si se incluyen correctamente en nómina, se convierten en gasto deducible al 100%</strong>, lo que reduce su impuesto de renta.
+          </div>
+          <div class="num-wrap">
+            <span class="num-prefix">$</span>
+            <input type="number" id="dotaciones" placeholder="Ej: 15.000.000" min="0" oninput="updateStep2Preview()">
+          </div>
+
+          <div class="info-box green mt8">
+            <span class="info-box-icon">✅</span>
+            <div><strong>¿Por qué es deducible?</strong> El Estatuto Tributario (Art. 107) permite deducir los gastos que sean necesarios para desarrollar la actividad de la empresa. Las dotaciones cumplen con los tres criterios: son <strong>causales</strong> (tienen relación con el trabajo), <strong>necesarias</strong> (son una obligación legal) y <strong>proporcionales</strong> (el valor es razonable frente a la actividad).</div>
+          </div>
+        </div>
+
+        <!-- Preview dinámico -->
+        <div id="step2-preview" class="hidden">
+          <div style="height:1px; background:var(--border2); margin:20px 0;"></div>
+          <div style="font-size:12px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--steel); margin-bottom:12px;">Vista previa del impacto</div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <div style="flex:1; min-width:140px; background:var(--fog); border:1.5px solid var(--border2); border-radius:10px; padding:14px 16px;">
+              <div style="font-size:11px; font-weight:700; color:#8a9ab5; text-transform:uppercase; letter-spacing:0.07em; margin-bottom:4px;">Impuesto ANTES</div>
+              <div style="font-size:20px; font-weight:700; color:var(--ink)" id="prev-antes">—</div>
+            </div>
+            <div style="flex:1; min-width:140px; background:var(--fog); border:1.5px solid var(--border2); border-radius:10px; padding:14px 16px;">
+              <div style="font-size:11px; font-weight:700; color:#8a9ab5; text-transform:uppercase; letter-spacing:0.07em; margin-bottom:4px;">Impuesto DESPUÉS</div>
+              <div style="font-size:20px; font-weight:700; color:var(--ink)" id="prev-despues">—</div>
+            </div>
+            <div style="flex:1; min-width:140px; background:var(--success-bg); border:1.5px solid rgba(10,124,92,0.2); border-radius:10px; padding:14px 16px;">
+              <div style="font-size:11px; font-weight:700; color:#0a7c5c; text-transform:uppercase; letter-spacing:0.07em; margin-bottom:4px;">Ahorro estimado 🎯</div>
+              <div style="font-size:20px; font-weight:700; color:var(--success)" id="prev-ahorro">—</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn btn-ghost" onclick="goStep(1)">← Atrás</button>
+      <button class="btn btn-primary" onclick="nextStep(2)">Ver resultado completo →</button>
+    </div>
+  </div>
+
+  <!-- ─── STEP 3: Resultado ─── -->
+  <div class="panel" id="step-3">
+    <div class="step-head">
+      <div class="step-eyebrow">Resultado de la simulación</div>
+      <h2>Su beneficio tributario estimado</h2>
+      <p>Así se ve el impacto de legalizar las dotaciones en la nómina de su empresa, según la normativa tributaria colombiana vigente.</p>
+    </div>
+
+    <div class="card">
+      <!-- Results hero -->
+      <div class="results-hero">
+        <div class="results-hero-icon">📊</div>
+        <div>
+          <h3>Simulación completada</h3>
+          <p id="res-empresa-desc">Empresa · Tasa de impuesto de renta: —%</p>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-icon">📋</div>
+          <div class="kpi-lbl">Valor deducible</div>
+          <div class="kpi-val" id="r-deducible">—</div>
+          <div class="kpi-sub">Dotaciones en nómina</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-icon">📉</div>
+          <div class="kpi-lbl">Nueva base gravable</div>
+          <div class="kpi-val" id="r-nueva-base">—</div>
+          <div class="kpi-sub">Utilidad después de deducción</div>
+        </div>
+        <div class="kpi accent">
+          <div class="kpi-icon">💰</div>
+          <div class="kpi-lbl">Ahorro en impuesto</div>
+          <div class="kpi-val" id="r-ahorro">—</div>
+          <div class="kpi-sub">Reducción directa en renta</div>
+        </div>
+      </div>
+
+      <!-- Bars -->
+      <div class="compare-wrap">
+        <div class="compare-title">📊 Impuesto a pagar: Antes vs. Después</div>
+        <div class="bar-row">
+          <div class="bar-lbl">Sin dotación</div>
+          <div class="bar-track">
+            <div class="bar-fill b" id="bar-b" style="width:100%">
+              <span class="bar-txt" id="bar-b-pct">100%</span>
+            </div>
+          </div>
+          <div class="bar-abs" id="bar-b-val">—</div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-lbl">Con dotación</div>
+          <div class="bar-track">
+            <div class="bar-fill a" id="bar-a" style="width:0%">
+              <span class="bar-txt" id="bar-a-pct">—</span>
+            </div>
+          </div>
+          <div class="bar-abs" id="bar-a-val">—</div>
+        </div>
+      </div>
+
+      <!-- Explanation -->
+      <div class="explain-box">
+        <h4>🔍 ¿Cómo se calculó este resultado?</h4>
+        <div class="explain-steps">
+          <div class="ex-step">
+            <div class="ex-step-num">1</div>
+            <div id="exp-1">Tomamos su utilidad estimada como base gravable inicial.</div>
+          </div>
+          <div class="ex-step">
+            <div class="ex-step-num">2</div>
+            <div id="exp-2">Le restamos el valor de las dotaciones que se legalizarán en nómina (gasto deducible al 100% según Art. 107 ET).</div>
+          </div>
+          <div class="ex-step">
+            <div class="ex-step-num">3</div>
+            <div id="exp-3">Aplicamos la tasa de impuesto a ambas bases para comparar el impuesto antes y después.</div>
+          </div>
+          <div class="ex-step">
+            <div class="ex-step-num">4</div>
+            <div id="exp-4">La diferencia entre los dos impuestos es su ahorro tributario estimado.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Costo real -->
+      <div id="costo-real-box" style="margin:0 28px 20px; background:var(--mist); border-radius:10px; padding:16px 18px;">
+        <div style="font-size:13px; font-weight:700; color:var(--ink-soft); margin-bottom:4px;">💡 El costo real de la dotación para su empresa</div>
+        <div style="font-size:13px; color:#5a6e8a; line-height:1.65;" id="costo-real-text">—</div>
+      </div>
+
+      <div class="disclaimer">
+        ⚠️ <strong>Importante:</strong> Esta simulación es informativa y orientativa, basada en la estructura general del impuesto de renta para personas jurídicas en Colombia (ET Art. 107, 108, Ley 2277/2022). Los resultados reales dependen de múltiples variables contables y fiscales propias de cada empresa. Consulte siempre con su contador o asesor tributario.
+      </div>
+
+      <div class="restart-row">
+        <button class="btn btn-ghost" onclick="restart()" style="width:100%">🔄 Hacer otra simulación</button>
+      </div>
+    </div>
+
+    <!-- Concepts section -->
+    <div class="concepts">
+      <div class="concepts-title">Conceptos clave explicados</div>
+      <div class="concepts-sub">Entienda los términos que hacen posible este beneficio fiscal.</div>
+      <div class="concept-grid">
+        <div class="concept-card">
+          <div class="concept-icon">📜</div>
+          <h4>Gasto deducible</h4>
+          <p>Es un gasto que la ley permite restar de las ganancias de la empresa antes de calcular el impuesto. Para ser deducible, debe ser necesario, proporcional y tener relación con la actividad de la empresa.</p>
+          <span class="concept-tag">ET Art. 107</span>
+        </div>
+        <div class="concept-card">
+          <div class="concept-icon">📐</div>
+          <h4>Base gravable</h4>
+          <p>Es el monto sobre el que se calcula el impuesto de renta. Equivale a la utilidad de la empresa después de aplicar todas las deducciones permitidas. A menor base gravable, menor impuesto.</p>
+          <span class="concept-tag">Estatuto Tributario</span>
+        </div>
+        <div class="concept-card">
+          <div class="concept-icon">👕</div>
+          <h4>Dotación en nómina</h4>
+          <p>Calzado, ropa y elementos de trabajo que el empleador debe dar a trabajadores que ganen hasta 2 salarios mínimos (3 veces al año). Al incluirse en nómina con soporte, se vuelve gasto deducible.</p>
+          <span class="concept-tag">CST Art. 230</span>
+        </div>
+        <div class="concept-card">
+          <div class="concept-icon">💸</div>
+          <h4>Impuesto de renta</h4>
+          <p>Impuesto nacional que pagan las empresas sobre sus ganancias al final del año. La tarifa general para sociedades en Colombia es del 35% (Ley 2277 de 2022). Las deducciones lo reducen legalmente.</p>
+          <span class="concept-tag">Ley 2277/2022</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /step-3 -->
+
+</main>
+
+<!-- ─── FOOTER ─── -->
+<footer class="footer">
+  <p>
+    <strong>Simulador de Beneficio Tributario por Dotaciones en Nómina</strong><br>
+    Herramienta orientativa de apoyo comercial · Valores calculados con fines ilustrativos.<br>
+    Para decisiones fiscales concretas, consulte siempre a un contador público o asesor tributario certificado.
+  </p>
+</footer>
+
+<script>
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+const state = { tasa: null, utilidad: 0, dotaciones: 0, tipoLabel: '' };
+
+// ═══════════════════════════════════════════════
+//  FORMAT
+// ═══════════════════════════════════════════════
+function fmt(n) {
+  if (isNaN(n) || n === null || n === undefined) return '—';
+  return '$ ' + Math.round(n).toLocaleString('es-CO');
+}
+
+// ═══════════════════════════════════════════════
+//  STEP NAVIGATION
+// ═══════════════════════════════════════════════
+let currentStep = 1;
+
+function goStep(n) {
+  // Only allow going to completed or current steps
+  const tab = document.getElementById('tab-' + n);
+  if (tab.classList.contains('disabled')) return;
+
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('step-' + n).classList.add('active');
+
+  // Update tabs
+  for (let i = 1; i <= 3; i++) {
+    const t = document.getElementById('tab-' + i);
+    t.classList.remove('active');
+    if (i < n) t.classList.add('done'); else t.classList.remove('done');
+  }
+  document.getElementById('tab-' + n).classList.add('active');
+  currentStep = n;
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function nextStep(from) {
+  if (from === 1) {
+    if (!validateStep1()) return;
+    document.getElementById('tab-2').classList.remove('disabled');
+    goStep(2);
+  } else if (from === 2) {
+    if (!validateStep2()) return;
+    computeResults();
+    document.getElementById('tab-3').classList.remove('disabled');
+    goStep(3);
+  }
+}
+
+function restart() {
+  // Reset state
+  state.tasa = null; state.utilidad = 0; state.dotaciones = 0;
+  document.querySelectorAll('input[name="tipo"]').forEach(r => r.checked = false);
+  document.getElementById('sector').value = '';
+  document.getElementById('utilidad').value = '';
+  document.getElementById('dotaciones').value = '';
+  document.getElementById('rate-display').classList.add('hidden');
+  document.getElementById('manual-rate-wrap').classList.add('hidden');
+  document.getElementById('step2-preview').classList.add('hidden');
+  // Reset tabs
+  for (let i = 2; i <= 3; i++) {
+    const t = document.getElementById('tab-' + i);
+    t.classList.add('disabled'); t.classList.remove('done', 'active');
+  }
+  goStep(1);
+}
+
+// ═══════════════════════════════════════════════
+//  STEP 1 LOGIC
+// ═══════════════════════════════════════════════
+function onTipoChange() {
+  const sel = document.querySelector('input[name="tipo"]:checked');
+  if (!sel) return;
+
+  const val = parseFloat(sel.value);
+  const manualWrap = document.getElementById('manual-rate-wrap');
+  const rateDisp   = document.getElementById('rate-display');
+
+  if (val === 0) {
+    manualWrap.classList.remove('hidden');
+    const mv = parseFloat(document.getElementById('tasa-manual').value);
+    state.tasa = mv;
+    updateRateDisplay(mv, 'Tasa ingresada manualmente');
+  } else {
+    manualWrap.classList.add('hidden');
+    state.tasa = val;
+    const labels = {
+      35: ['Tasa general — Sociedades', 'Tarifa estándar para personas jurídicas nacionales según Ley 2277 de 2022 (Reforma Tributaria).'],
+      27: ['Régimen Simple de Tributación', 'Tarifa para contribuyentes del SIMPLE. Puede variar según el nivel de ingresos brutos del año.'],
+      20: ['Entidades Sin Ánimo de Lucro', 'Tarifa preferencial del 20% para ESAL debidamente reconocidas por la DIAN.'],
+    };
+    const info = labels[val] || ['Tasa de impuesto de renta', 'Tasa aplicable según el tipo de contribuyente seleccionado.'];
+    updateRateDisplay(val, info[0], info[1]);
+  }
+  rateDisp.classList.remove('hidden');
+  updateStep2Preview();
+}
+
+function onManualRate(v) {
+  document.getElementById('tasa-manual-badge').textContent = v + '%';
+  state.tasa = parseFloat(v);
+  updateRateDisplay(v, 'Tasa ingresada manualmente', 'Puede ajustar el slider según la tasa que le indicó su contador.');
+  updateStep2Preview();
+}
+
+function updateRateDisplay(rate, label, note) {
+  document.getElementById('rate-big').textContent = rate + '%';
+  document.getElementById('rate-label').textContent = label || 'Tasa de impuesto de renta';
+  if (note) document.getElementById('rate-note').textContent = note;
+}
+
+function validateStep1() {
+  const sel = document.querySelector('input[name="tipo"]:checked');
+  if (!sel) { alert('Por favor seleccione el tipo de empresa para continuar.'); return false; }
+  // Label for results
+  const labelMap = { '35': 'Sociedad / Empresa', '27': 'Empresa Régimen SIMPLE', '20': 'ESAL', '0': 'Tasa personalizada' };
+  state.tipoLabel = labelMap[sel.value] || 'Empresa';
+  return true;
+}
+
+// ═══════════════════════════════════════════════
+//  STEP 2 LOGIC
+// ═══════════════════════════════════════════════
+function updateStep2Preview() {
+  const u = parseFloat(document.getElementById('utilidad')?.value) || 0;
+  const d = parseFloat(document.getElementById('dotaciones')?.value) || 0;
+  const t = state.tasa || 0;
+  const preview = document.getElementById('step2-preview');
+
+  if (u > 0 && d > 0 && t > 0) {
+    const impAntes    = u * (t / 100);
+    const nuevaBase   = Math.max(u - d, 0);
+    const impDespues  = nuevaBase * (t / 100);
+    const ahorro      = impAntes - impDespues;
+    document.getElementById('prev-antes').textContent    = fmt(impAntes);
+    document.getElementById('prev-despues').textContent  = fmt(impDespues);
+    document.getElementById('prev-ahorro').textContent   = fmt(ahorro);
+    preview.classList.remove('hidden');
+  } else {
+    preview.classList.add('hidden');
+  }
+}
+
+function validateStep2() {
+  const u = parseFloat(document.getElementById('utilidad').value);
+  const d = parseFloat(document.getElementById('dotaciones').value);
+  if (!u || u <= 0) { alert('Por favor ingrese la utilidad estimada de la empresa.'); return false; }
+  if (!d || d <= 0) { alert('Por favor ingrese el valor de las dotaciones a legalizar.'); return false; }
+  if (d > u) { alert('El valor de las dotaciones no puede ser mayor que la utilidad. Revise los valores.'); return false; }
+  state.utilidad   = u;
+  state.dotaciones = d;
+  return true;
+}
+
+// ═══════════════════════════════════════════════
+//  COMPUTE & RENDER RESULTS
+// ═══════════════════════════════════════════════
+function computeResults() {
+  const u    = state.utilidad;
+  const d    = state.dotaciones;
+  const t    = state.tasa / 100;
+  const tPct = state.tasa;
+
+  const impAntes   = u * t;
+  const nuevaBase  = Math.max(u - d, 0);
+  const impDespues = nuevaBase * t;
+  const ahorro     = impAntes - impDespues;
+  const pctBar     = impAntes > 0 ? (impDespues / impAntes) * 100 : 0;
+  const costoReal  = d - ahorro;
+
+  // Header
+  document.getElementById('res-empresa-desc').textContent =
+    state.tipoLabel + ' · Tasa de impuesto de renta: ' + tPct + '%';
+
+  // KPIs
+  document.getElementById('r-deducible').textContent  = fmt(d);
+  document.getElementById('r-nueva-base').textContent = fmt(nuevaBase);
+  document.getElementById('r-ahorro').textContent     = fmt(ahorro);
+
+  // Bars
+  document.getElementById('bar-b-val').textContent = fmt(impAntes);
+  document.getElementById('bar-a-val').textContent = fmt(impDespues);
+  document.getElementById('bar-b-pct').textContent = '100%';
+
+  setTimeout(() => {
+    document.getElementById('bar-a').style.width = Math.max(pctBar, 5).toFixed(1) + '%';
+    document.getElementById('bar-a-pct').textContent = pctBar.toFixed(1) + '%';
+  }, 100);
+
+  // Explanation steps
+  document.getElementById('exp-1').textContent =
+    `Su utilidad estimada es de ${fmt(u)}, que es la base sobre la cual se calcula el impuesto inicial.`;
+  document.getElementById('exp-2').textContent =
+    `Al legalizar ${fmt(d)} en dotaciones dentro de la nómina, esa cifra se resta de la utilidad. La nueva base gravable es ${fmt(nuevaBase)}.`;
+  document.getElementById('exp-3').textContent =
+    `Con una tasa del ${tPct}%, el impuesto antes era ${fmt(impAntes)} y ahora sería ${fmt(impDespues)}.`;
+  document.getElementById('exp-4').textContent =
+    `La diferencia de ${fmt(ahorro)} es lo que su empresa dejaría de pagar en impuesto de renta este período.`;
+
+  // Costo real
+  const pctCubierto = u > 0 ? ((ahorro / d) * 100).toFixed(0) : 0;
+  document.getElementById('costo-real-text').innerHTML =
+    `Las dotaciones cuestan <strong>${fmt(d)}</strong>, pero gracias al ahorro tributario de <strong>${fmt(ahorro)}</strong>, el costo neto real para su empresa es de solo <strong>${fmt(costoReal)}</strong>. El ${pctCubierto}% del gasto lo "financia" el Estado a través de la reducción de impuesto.`;
+}
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+// Make step num badges work visually for done
+function updateSN(i, mode) {
+  const el = document.getElementById('sn-' + i);
+  if (mode === 'done') { el.textContent = '✓'; }
+  else { el.textContent = i; }
+}
+</script>
+</body>
+</html>
